@@ -25,6 +25,7 @@ Requires Python 3.7+.
 - [x] Password authentication
 - [x] TLS support
 - [x] Graceful worker shutdown (ctrl-c will allow 15s for pending jobs to finish)
+- [x] High-performance batch pushing (via PUSHB) for bulk job creation
 
 #### Todo
 
@@ -72,9 +73,32 @@ w.run()  # runs until control-c or worker shutdown from Faktory web UI
 
 The default mode of concurrency is to use a [ProcessPoolExecutor](https://devdocs.io/python~3.11/library/concurrent.futures#concurrent.futures.ProcessPoolExecutor). Multiple processes are started, the number being controlled by the `concurrency` keyword argument of the `Worker` class. New processes are started only once, and stay up, processing jobs from the queue. There is the possibility to use threads instead of processes as a concurency mechanism. This is done by using `use_threads=True` at Worker creation. As with processes, threads are started once and reused for each job. When doing so, be mindful of the consequences of using threads in your code, like global variables concurrent access, or the fact that initialization code that is run outside of the registered functions will be run only once at worker startup, not once for each thread.
 
+
+## Batch Pushing
+
+For high-throughput scenarios, you can use `push_bulk` to send multiple jobs in a single network request. This utilizes the Faktory `PUSHB` command, significantly reducing network overhead.
+
+```python
+import faktory
+
+with faktory.connection() as client:
+    # 1. Prepare a list of job payloads
+    jobs = [
+        client._build_job_payload('test', args=(i, i + 1)) 
+        for i in range(100)
+    ]
+    
+    # 2. Push in bulk (default chunk_size is 1000)
+    success = client.push_bulk(jobs)
+```
+
 #### Samples
 
-There is very basic [example worker](examples/worker.py) and an [example producer](examples/producer.py) that you can use as a basis for your project.
+here are several examples you can use as a basis for your project:
+- [Example Worker](examples/worker.py): A basic job consumer.
+- [Example Producer](examples/producer.py): A simple job creator using single queuing.
+- [Example Batch Producer](examples/producer_batch.py): A high-performance producer demonstrating bulk job creation using `push_bulk`.
+
 
 #### Connection to Faktory
 
